@@ -1,0 +1,443 @@
+<!DOCTYPE html>
+<html lang="ru"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Интеллектуальный капитал вузов — демо</title>
+<style>
+:root{--bg:#f7f7f5;--card:#fff;--tx:#1d1d1b;--mut:#6b6b66;--ac:#2a5bd7;--br:#dcdcd6;--ok:#1f8a4c;--bad:#c0392b}
+@media(prefers-color-scheme:dark){:root{--bg:#161616;--card:#202020;--tx:#ececea;--mut:#9a9a94;--ac:#7aa2ff;--br:#34342f;--ok:#4fc17f;--bad:#ff7a6b}}
+*{box-sizing:border-box}body{margin:0;font:15px/1.5 system-ui,sans-serif;background:var(--bg);color:var(--tx)}
+header{padding:16px 20px;border-bottom:1px solid var(--br)}h1{margin:0;font-size:20px}
+.banner{background:#fff3cd;color:#664d03;padding:8px 20px;font-size:13px}
+nav{display:flex;gap:4px;padding:10px 20px;flex-wrap:wrap}
+nav button{border:1px solid var(--br);background:var(--card);color:var(--tx);padding:7px 12px;border-radius:8px;cursor:pointer}
+nav button.on{background:var(--ac);color:#fff;border-color:var(--ac)}
+main{padding:0 20px 40px;max-width:1100px;margin:auto}
+.card{background:var(--card);border:1px solid var(--br);border-radius:12px;padding:16px;margin:12px 0}
+table{border-collapse:collapse;width:100%}th,td{padding:7px 8px;border-bottom:1px solid var(--br);text-align:left}
+th{cursor:pointer;color:var(--mut);font-weight:500;font-size:13px}.num{text-align:right;font-variant-numeric:tabular-nums}
+.bar{height:8px;background:var(--br);border-radius:4px;min-width:60px}.bar i{display:block;height:100%;background:var(--ac);border-radius:4px}
+.sl{display:grid;grid-template-columns:230px 1fr 60px;gap:10px;align-items:center;margin:6px 0}
+select,textarea,input[type=file]{font:inherit;padding:6px;border-radius:8px;border:1px solid var(--br);background:var(--card);color:var(--tx)}
+textarea{width:100%;min-height:70px}.g{display:grid;grid-template-columns:1fr 1fr;gap:12px}@media(max-width:760px){.g{grid-template-columns:1fr}.sl{grid-template-columns:1fr 1fr 40px}}
+.chip{display:inline-block;padding:2px 8px;border-radius:10px;background:var(--bg);border:1px solid var(--br);margin:2px;font-size:12px}
+.ok{color:var(--ok)}.bad{color:var(--bad)}.mut{color:var(--mut);font-size:13px}
+button.act{background:var(--ac);color:#fff;border:0;padding:8px 14px;border-radius:8px;cursor:pointer}
+svg text{fill:var(--tx);font-size:11px}
+</style></head><body>
+<header><h1>Интеллектуальный капитал вузов — демо-прототип</h1>
+<div class="mut">Многокритериальное ранжирование: технологическая новизна, компетенции выпускников и преподавателей, качество учебных материалов</div></header>
+<div class="banner" id="banner"></div>
+<nav id="nav"></nav><main id="app"></main>
+<script>
+const DATA=/*DATA*/null;
+const DEMO=JSON.parse(JSON.stringify(DATA));
+const TECHREF_DEFAULT='Искусственный интеллект, машинное обучение, нейронные сети, анализ данных, большие данные, облачные технологии, кибербезопасность, программирование на Python, робототехника, компьютерное зрение, обработка естественного языка, генеративные модели, MLOps, цифровые платформы.';
+let TECHREF=TECHREF_DEFAULT;
+const K=10; // минимальный размер группы (k-анонимность): меньше — данные подавляются
+let MODE='per', VMODE='kw', HUBLOG={}, OA=[], D=DATA, W={nov:30,grad:25,fac:20,qual:25}, tab='load', sel=0, cmp=[0,1], sortKey='index', histSel=[0,1,2], atlasMid='median', emp="Python, машинное обучение, анализ данных, облачные технологии, командная работа, визуализация данных";
+const CR=[['nov','Технологическая новизна'],['grad','Компетенции выпускников'],['fac','Компетенции преподавателей'],['qual','Качество учебных материалов']];
+const KEYS=CR.map(c=>c[0]);
+const TECHSTEMS=['нейрон','машинн','больш','облач','mlops','генератив','llm','кибербез','блокчейн','робот','компьютерн','python','искусственн'];
+const LEGSTEMS=['перфокарт','логарифмическ','ручной подсчёт','бумажн'];
+const PRAC=['кейс','проект','практикум','лаборатор','реальн'];
+const STR=['цель','результат','оценива','литератур','тематическ','тема'];
+const TAXLIST=["Python","SQL","машинное обучение","анализ данных","статистика","облачные технологии","кибербезопасность","проектное управление","командная работа","финансовое моделирование","английский язык","визуализация данных","работа с большими данными","критическое мышление","публичные выступления","DevOps","разработка веб-приложений","эконометрика","оптимизация","нейронные сети","обработка текстов","управление рисками","юридическая грамотность","предпринимательство","этика данных","математическое моделирование","бизнес-аналитика","лидерство","тестирование ПО","UX-исследования"];
+const ESTR={"договор с индустрией":.9,"репозиторий":.8,"публикация":.7,"РПД":.6,"самодекларация":.2};
+const BAD=/fio|full.?name|email|phone|passport|snils|birth|фио|почта|телефон|паспорт|снилс|рождени/i;
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const words=t=>t.toLowerCase().match(/[a-zа-яё0-9\-]+/g)||[];
+const cnt=(t,stems)=>{const l=t.toLowerCase();return stems.filter(s=>l.includes(s))};
+const nGrad=u=>u.programs.reduce((a,p)=>a+p.graduates_per_year,0);
+
+function raw(u){
+  const txt=u.programs.flatMap(p=>p.courses.map(c=>c.text)).join(' '), w=words(txt), n=Math.max(w.length,1);
+  const tech=cnt(txt,TECHSTEMS), leg=cnt(txt,LEGSTEMS);
+  const evSum=u.tech_evidence.reduce((a,e)=>a+(ESTR[e.evidence_type]??.2)*(e.verified?1:.3),0);
+  const kw=tech.length/TECHSTEMS.length*100, evp=Math.min(100,evSum/4*100), pen=leg.length*8;
+  const g=u.graduates; let grad=null;
+  if(g.n_assessed>=K){const ms=TAXLIST.reduce((a,t)=>a+(g.competency_share[t]||0),0)/TAXLIST.length;
+    grad=MODE==='per'?ms*100:Math.log(1+ms*nGrad(u))}
+  const f=u.faculty; let fac=null;
+  if(f.staff_n>=K){fac=MODE==='per'?.5*f.tech_topic_share*100+.5*Math.min(100,Math.log(1+f.pubs_per_staff)/Math.log(30)*100)
+    :Math.log(1+f.tech_topic_share*f.staff_n*f.pubs_per_staff)}
+  const pr=cnt(txt,PRAC), st=cnt(txt,STR), ttr=new Set(w).size/n;
+  const qual=.4*pr.length/PRAC.length*100+.4*st.length/STR.length*100+.2*Math.min(100,ttr*100);
+  return {vals:{nov:null,grad,fac,qual},ev:{tech,leg,evSum,pr,st,ttr,nw:n,kw,evp,pen,vec:(D.vectors&&D.vectors.universities||{})[u.name]||null}};
+}
+function indexOf(s,w){let a=0,t=0;KEYS.forEach(k=>{if(s[k]!=null){a+=s[k]*w[k];t+=w[k]}});return t?a/t:0}
+function rankArr(S,w){const ix=S.map(s=>indexOf(s,w));const o=ix.map((v,i)=>i).sort((a,b)=>ix[b]-ix[a]);const r=[];o.forEach((i,j)=>r[i]=j+1);return r}
+let CACHE=null;
+function base(){
+  const R=D.universities.map(raw), mm={};
+  const vsim=R.map(r=>VMODE==='vec'&&r.ev.vec?r.ev.vec.tech_similarity:null), mxs=Math.max(...vsim.map(x=>x||0))||1;
+  R.forEach((r,i)=>{const e=r.ev;e.tp=vsim[i]!=null?vsim[i]/mxs*100:e.kw;r.vals.nov=.5*e.tp+.5*e.evp-e.pen});
+  KEYS.forEach(k=>{const a=R.map(r=>r.vals[k]).filter(v=>v!=null);mm[k]=[Math.min(...a),Math.max(...a)]});
+  const S=R.map(r=>{const s={};KEYS.forEach(k=>{const v=r.vals[k],[lo,hi]=mm[k];s[k]=v==null?null:(hi>lo?(v-lo)/(hi-lo)*100:50)});return s});
+  // чувствительность: 400 случайных векторов весов (равномерно на симплексе)
+  const sims=D.universities.map(()=>[]);
+  for(let i=0;i<400;i++){const e=KEYS.map(()=>-Math.log(Math.random()));const sm=e.reduce((a,b)=>a+b,0);const w={};KEYS.forEach((k,j)=>w[k]=e[j]/sm);rankArr(S,w).forEach((r,u)=>sims[u].push(r))}
+  const rng=sims.map(a=>{a.sort((x,y)=>x-y);return [a[Math.floor(a.length*.05)],a[Math.floor(a.length*.95)]]});
+  CACHE={R,S,rng};
+}
+function compute(){
+  if(!CACHE)base();
+  const w={};KEYS.forEach(k=>w[k]=W[k]/100);
+  return D.universities.map((u,i)=>({i,name:u.name,u,s:CACHE.S[i],ev:CACHE.R[i].ev,rng:CACHE.rng[i],index:indexOf(CACHE.S[i],w),
+    missing:KEYS.filter(k=>CACHE.S[i][k]==null)})).sort((a,b)=>b.index-a.index).map((r,j)=>(r.rank=j+1,r));
+}
+function setW(k,v){
+  v=Math.max(0,Math.min(100,+v));const rest=KEYS.filter(x=>x!==k),old=rest.reduce((a,x)=>a+W[x],0);
+  rest.forEach(x=>W[x]=old>0?W[x]/old*(100-v):(100-v)/rest.length);W[k]=v;
+  KEYS.forEach(x=>{const el=document.getElementById('w_'+x);if(el&&x!==k)el.value=W[x];const l=document.getElementById('wl_'+x);if(l)l.textContent=(W[x]/100).toFixed(2)});
+  document.getElementById('wsum').textContent=(KEYS.reduce((a,x)=>a+W[x],0)/100).toFixed(2);
+  document.getElementById('tbl').innerHTML=rankTable(compute());
+}
+function pairScore(s,keys){const w={};KEYS.forEach(k=>w[k]=W[k]/100);let a=0,t=0;keys.forEach(k=>{if(s[k]!=null){a+=s[k]*(w[k]||1e-9);t+=(w[k]||1e-9)}});return t?a/t:0}
+function median(a){const b=[...a].sort((x,y)=>x-y),m=b.length>>1;return b.length%2?b[m]:(b[m-1]+b[m])/2}
+function timeline(){
+  const rs=compute(), cy=D.current_year||'текущий';
+  const years=[...new Set(D.universities.flatMap(u=>(u.history||[]).map(h=>h.year)))].sort();
+  const w={};KEYS.forEach(k=>w[k]=W[k]/100);
+  const cols=[...years.map(y=>({y,get:i=>{const h=(D.universities[i].history||[]).find(x=>x.year===y);return h?{nov:h.nov,grad:h.grad,fac:h.fac,qual:h.qual}:null}})),{y:cy,get:i=>CACHE.S[i]}];
+  const out=D.universities.map(()=>[]);
+  cols.forEach(c=>{const sc=D.universities.map((u,i)=>c.get(i));const ix=sc.map(s=>s?indexOf(s,w):null);
+    const have=ix.map((v,i)=>i).filter(i=>ix[i]!=null).sort((a,b)=>ix[b]-ix[a]);const rk={};have.forEach((i,j)=>rk[i]=j+1);
+    D.universities.forEach((u,i)=>out[i].push({year:c.y,index:ix[i],rank:rk[i]??null}))});
+  return {cols:cols.map(c=>c.y),out};
+}
+function bar(v){return `<div class="bar"><i style="width:${v}%"></i></div>`}
+function radar(series){
+  const cx=150,cy=135,R=95,n=4,ang=i=>-Math.PI/2+i*2*Math.PI/n,pt=(i,v)=>[cx+R*v/100*Math.cos(ang(i)),cy+R*v/100*Math.sin(ang(i))];
+  let g='';[25,50,75,100].forEach(l=>g+=`<polygon points="${CR.map((_,i)=>pt(i,l).join(',')).join(' ')}" fill="none" stroke="var(--br)"/>`);
+  CR.forEach((c,i)=>{const p=pt(i,114);g+=`<line x1="${cx}" y1="${cy}" x2="${pt(i,100)[0]}" y2="${pt(i,100)[1]}" stroke="var(--br)"/><text x="${p[0]}" y="${p[1]}" text-anchor="middle">${c[1].split(' ').slice(-1)[0]}</text>`});
+  const cols=['#2a5bd7','#e07b00','#1f8a4c'];
+  series.forEach((s,k)=>{g+=`<polygon points="${CR.map((c,i)=>pt(i,s.s[c[0]]??0).join(',')).join(' ')}" fill="${cols[k]}" fill-opacity=".2" stroke="${cols[k]}" stroke-width="2"/>`});
+  return `<svg viewBox="0 0 300 270" width="100%" style="max-width:340px">${g}</svg><div>${series.map((s,k)=>`<span class="chip" style="border-color:${cols[k]}">${esc(s.name)}</span>`).join('')}</div>`;
+}
+function rankOf(arr){const o=arr.map((v,i)=>i).sort((a,b)=>arr[a]-arr[b]);const r=[];o.forEach((i,j)=>r[i]=j+1);return r}
+function spearman(a,b){const n=a.length;if(n<3)return null;const d=a.reduce((s,x,i)=>s+Math.pow(x-b[i],2),0);return 1-6*d/(n*(n*n-1))}
+function kendallW(M){const m=M.length,n=M[0].length;const sums=M[0].map((_,j)=>M.reduce((a,r)=>a+r[j],0));const mean=m*(n+1)/2;const S=sums.reduce((a,s)=>a+Math.pow(s-mean,2),0);return 12*S/(m*m*(Math.pow(n,3)-n))}
+function toCSV(rs){return '\ufeffместо;вуз;индекс;диапазон мест 5-95%;'+CR.map(c=>c[1]).join(';')+'\n'+rs.map(r=>[r.rank,r.name,r.index.toFixed(1),r.rng.join('–'),...KEYS.map(k=>r.s[k]==null?'нет данных':r.s[k].toFixed(1))].join(';')).join('\n')}
+function rankTable(rs){
+  const order=[...rs];if(sortKey!=='index')order.sort((a,b)=>(b.s[sortKey]??-1)-(a.s[sortKey]??-1));
+  return `<table><tr><th>#</th><th>Вуз</th><th onclick="sortKey='index';render()">Индекс ▾</th><th title="Диапазон места при случайных весах (5–95 перцентиль)">Устойчивость места</th>${CR.map(([k,l])=>`<th onclick="sortKey='${k}';render()">${l.split(' ').slice(-1)[0]}</th>`).join('')}</tr>
+  ${order.map(r=>`<tr style="cursor:pointer" onclick="sel=${r.i};tab='card';render()"><td>${r.rank}</td><td>${esc(r.name)}${r.missing.length?' <span class="chip bad" title="Критерий исключён: данных меньше порога k='+K+'">неполные данные</span>':''}</td><td class="num"><b>${r.index.toFixed(1)}</b>${bar(r.index)}</td><td class="num">${r.rng[0]}–${r.rng[1]}</td>${KEYS.map(k=>`<td class="num">${r.s[k]==null?'—':r.s[k].toFixed(0)}</td>`).join('')}</tr>`).join('')}</table>`}
+
+const views={
+load(){
+  const lc=L=>{const g=HUBLOG[L.id];return `<div class="card"><b>${L.title}</b> <span class="chip">${esc(L.st(D))}</span>
+  <p>${esc(L.desc)}</p><p class="mut"><b>Колонки:</b> ${L.cols.map(c=>`<code>${c}</code>`).join(', ')}</p>
+  <p><b>Где собирать.</b> ${esc(L.where)}</p><p class="mut"><b>Приватность.</b> ${esc(L.priv)}</p>
+  <p><button class="act" onclick="dlTpl('${L.id}')">Шаблон CSV с примерами</button> <button class="act" onclick="dlCur('${L.id}')">Выгрузить текущие</button> <input type="file" accept=".csv,.txt" onchange="loadLayer('${L.id}',this)"></p>
+  ${g?(g.err?`<p class="bad">Ошибка: ${esc(g.err)}</p>`:`<p class="ok">Загружено: ${esc(g.ok)}</p>${(g.warn||[]).length?`<p class="mut">Замечания: ${g.warn.slice(0,6).map(esc).join('; ')}${g.warn.length>6?' и ещё '+(g.warn.length-6):''}</p>`:''}`):''}</div>`};
+  const v=D.vectors;
+  return `<div class="card"><b>Как устроена загрузка данных</b>
+  <p>Данные состоят из независимых слоёв. Каждый слой загружается отдельным CSV-файлом (разделитель «;» или «,», кодировка UTF-8), вузы связываются по одинаковому названию. Порядок: слои 1 и 2 обязательны для расчёта, слои 3–5 дают остальные критерии (если слоя нет, критерий исключается и индекс считается по остальным), слои 6–8 нужны для валидации и истории. Загрузка слоя заменяет этот слой целиком.</p>
+  <p>Всё обрабатывается локально в браузере: файлы никуда не отправляются. Исключение: кнопка OpenAlex ниже делает запросы к api.openalex.org из вашего браузера.</p>
+  <p><button class="act" onclick="newEmpty()">Начать с пустого набора</button> <button class="act" onclick="resetDemo()">Вернуть демо-данные</button> <button class="act" onclick="dlJSON()">Скачать весь набор (JSON)</button> <label class="mut">или загрузить готовый JSON: <input type="file" accept=".json" onchange="up(this.files[0])"></label></p>
+  <p class="mut">Сейчас: ${D.synthetic?'демо-данные (синтетические). Чтобы не смешивать их со своими, нажмите «Начать с пустого набора».':'пользовательские данные.'} Скачайте «Шаблон CSV с примерами» в нужном слое, замените строки своими и загрузите обратно.</p></div>
+  ${LAYERS.map(lc).join('')}
+  <div class="card"><b>Автоматизированный сбор</b>
+  <p><b>Публикации из OpenAlex (кнопка).</b> Для каждого вуза из слоя 1 ищется организация в OpenAlex, считаются публикации за последние 5 полных лет и доля работ поля Computer Science. Это приближение к технологической доле. Проверьте таблицу: поиск по названию может найти не ту организацию. Применение обновляет слой 4 (штат нужно загрузить отдельно).</p>
+  <p><button class="act" onclick="oaCollect()">Собрать из OpenAlex</button> <button class="act" onclick="oaApply()">Применить к слою 4</button></p><div id="oa_out">${oaTable()}</div>
+  <p class="mut">Запросы идут из браузера. Эта функция написана по документации OpenAlex, но в среде разработки не проверялась на живом API. Если фильтры изменятся, используйте скрипт ниже.</p>
+  <p><b>Рабочие программы (РПД).</b> Из браузера сайты вузов недоступны из-за политик CORS, поэтому сбор делает Python-скрипт на вашем компьютере: <code>tools/collect/collect_rpd.py</code> читает список ссылок, учитывает robots.txt, делает паузы, извлекает текст из HTML и PDF и пишет готовый courses.csv. <button class="act" onclick="dlRpdUrls()">Скачать шаблон списка ссылок</button></p>
+  <pre class="mut" style="white-space:pre-wrap">pip install -r tools/collect/requirements.txt
+python tools/collect/collect_openalex.py --universities universities.csv --out faculty.csv
+python tools/collect/collect_rpd.py --urls rpd_urls.csv --out courses.csv
+python tools/collect/vectorize.py --courses courses.csv --out vectors.json</pre>
+  <p class="mut">Перед сбором проверьте условия использования сайтов и лицензии данных. Скрипты не обходят защиту и не собирают персональные данные.</p></div>
+  <div class="card"><b>Векторизация учебных материалов</b>
+  <p>Метод анализа текста для критерия «новизна»: <select onchange="setVMode(this.value)"><option value="kw" ${VMODE==='kw'?'selected':''}>ключевые слова (быстро, грубо)</option><option value="vec" ${VMODE==='vec'?'selected':''} ${v?'':'disabled'}>векторы: сходство с технологическим профилем</option></select></p>
+  <p class="mut">Корпус текстов каждого вуза превращается в вектор, и считается его косинусное сходство с эталонным «технологическим профилем» (текст ниже, его можно менять). Это улавливает однокоренные слова и контекст лучше, чем список ключевых слов.</p>
+  <textarea oninput="TECHREF=this.value">${esc(TECHREF)}</textarea>
+  <p><button class="act" onclick="vectorizeTfidf()">Векторизовать в браузере (TF-IDF)</button> <label class="mut">или загрузить vectors.json из Python (эмбеддинги): <input type="file" accept=".json" onchange="upVectors(this.files[0])"></label></p>
+  ${v?`<p class="ok">Векторы: ${esc(v.method||'?')}, вузов: ${Object.keys(v.universities).length}.</p>`:'<p class="mut">Векторов пока нет.</p>'}
+  ${HUBLOG.vec?(HUBLOG.vec.err?`<p class="bad">${esc(HUBLOG.vec.err)}</p>`:`<p class="ok">${esc(HUBLOG.vec.ok)}</p>`):''}
+  <p class="mut">TF-IDF в браузере работает без модели и без сети. Для смысловых эмбеддингов (мультиязычная модель) запустите <code>vectorize.py --model intfloat/multilingual-e5-small</code>: скрипт скачает модель один раз и сохранит vectors.json.</p></div>`},
+rank(rs){
+  return `<div class="card"><b>Веса критериев</b> <span class="mut">Сумма весов всегда равна 1: при изменении одного остальные пропорционально перераспределяются. Σ = <b id="wsum">${(KEYS.reduce((a,x)=>a+W[x],0)/100).toFixed(2)}</b></span>
+  ${CR.map(([k,l])=>`<div class="sl"><span>${l}</span><input id="w_${k}" type="range" min="0" max="100" step="1" value="${W[k]}" oninput="setW('${k}',this.value)"><span id="wl_${k}">${(W[k]/100).toFixed(2)}</span></div>`).join('')}
+  <button class="act" onclick="W={nov:25,grad:25,fac:25,qual:25};render()">Равные веса</button>
+  <p><b>Нормировка на размер вуза:</b> <select onchange="MODE=this.value;CACHE=null;render()"><option value="per" ${MODE==='per'?'selected':''}>на одного выпускника и сотрудника (интенсивность)</option><option value="abs" ${MODE==='abs'?'selected':''}>абсолютный вклад (масштаб, логарифм)</option></select>
+  <span class="mut">Интенсивность не наказывает малые вузы за размер, масштаб показывает вклад в рынок труда и науку. Размер вуза в рейтинг не входит ни в одном режиме, кроме режима «масштаб» для критериев выпускников и преподавателей.</span></p></div>
+  <div class="card"><div id="tbl">${rankTable(rs)}</div>
+  <p><button class="act" onclick="dl()">Экспорт CSV</button></p>
+  <p class="mut">«Устойчивость места» — диапазон, в котором вуз оказывается при 400 случайных наборах весов. Узкий диапазон: место не зависит от выбора весов. Широкий: рейтинг в этой позиции условен. Если у вуза мало данных по критерию (меньше ${K} человек в группе), критерий исключается, а индекс считается по остальным; это помечено.</p></div>`},
+atlas(rs){
+  const pts=rs.map(r=>({r,vis:pairScore(r.s,['nov','qual']),ex:pairScore(r.s,['grad','fac']),n:nGrad(r.u)}));
+  const mx=atlasMid==='median'?median(pts.map(p=>p.vis)):50, my=atlasMid==='median'?median(pts.map(p=>p.ex)):50;
+  const Wd=640,H=520,pad=50,X=v=>pad+v/100*(Wd-2*pad),Y=v=>H-pad-v/100*(H-2*pad),maxN=Math.max(...pts.map(p=>p.n));
+  const q=p=>p.ex>=my?(p.vis>=mx?'Лидеры':'Претенденты'):(p.vis>=mx?'Визионеры':'Нишевые игроки');
+  const qc={'Лидеры':'#1f8a4c','Претенденты':'#2a5bd7','Визионеры':'#e07b00','Нишевые игроки':'#888'};
+  let s=`<rect x="${pad}" y="${pad}" width="${Wd-2*pad}" height="${H-2*pad}" fill="none" stroke="var(--br)"/><line x1="${X(mx)}" y1="${pad}" x2="${X(mx)}" y2="${H-pad}" stroke="var(--mut)" stroke-dasharray="5 4"/><line x1="${pad}" y1="${Y(my)}" x2="${Wd-pad}" y2="${Y(my)}" stroke="var(--mut)" stroke-dasharray="5 4"/>
+  <text x="${Wd-pad-6}" y="${pad+16}" text-anchor="end" style="font-size:14px;opacity:.55">Лидеры</text><text x="${pad+6}" y="${pad+16}" style="font-size:14px;opacity:.55">Претенденты</text>
+  <text x="${Wd-pad-6}" y="${H-pad-8}" text-anchor="end" style="font-size:14px;opacity:.55">Визионеры</text><text x="${pad+6}" y="${H-pad-8}" style="font-size:14px;opacity:.55">Нишевые игроки</text>
+  <text x="${Wd/2}" y="${H-12}" text-anchor="middle">Полнота видения: технологическая новизна и качество материалов →</text>
+  <text transform="translate(14,${H/2}) rotate(-90)" text-anchor="middle">Способность исполнять: выпускники и преподаватели →</text>`;
+  pts.forEach(p=>{const rad=8+22*Math.sqrt(p.n/maxN),c=qc[q(p)];s+=`<g style="cursor:pointer" onclick="sel=${p.r.i};tab='card';render()"><circle cx="${X(p.vis)}" cy="${Y(p.ex)}" r="${rad}" fill="${c}" fill-opacity=".35" stroke="${c}" stroke-width="2"/><text x="${X(p.vis)}" y="${Y(p.ex)+4}" text-anchor="middle" style="font-weight:600">${esc(p.r.name.replace('Университет ','').slice(0,2))}</text></g>`});
+  return `<div class="card"><b>Атлас вузов (по аналогии с магическим квадрантом)</b>
+  <p class="mut">Горизонтальная ось: полнота видения (технологическая новизна и качество материалов). Вертикальная: способность исполнять (компетенции выпускников и преподавателей). Внутри осей используются текущие веса рейтинга. Размер круга пропорционален числу выпускников в год. Клик открывает карточку вуза.</p>
+  <p>Границы квадрантов: <select onchange="atlasMid=this.value;render()"><option value="median" ${atlasMid==='median'?'selected':''}>медиана выборки (относительное положение)</option><option value="fixed" ${atlasMid==='fixed'?'selected':''}>фиксированные 50 баллов</option></select></p>
+  <svg viewBox="0 0 ${Wd} ${H}" width="100%">${s}</svg></div>
+  <div class="card"><table><tr><th>Вуз</th><th>Квадрант</th><th>Видение</th><th>Исполнение</th><th>Выпускников/год</th></tr>${pts.sort((a,b)=>b.r.index-a.r.index).map(p=>`<tr><td>${esc(p.r.name)}</td><td><span class="chip" style="border-color:${qc[q(p)]}">${q(p)}</span></td><td class="num">${p.vis.toFixed(0)}</td><td class="num">${p.ex.toFixed(0)}</td><td class="num">${p.n}</td></tr>`).join('')}</table>
+  <p class="mut">Квадрант показывает профиль вуза, а не заменяет итоговый индекс. Положение при медианных границах относительное: вуз может оказаться «нишевым», даже имея хорошие абсолютные показатели.</p></div>`},
+hist(rs){
+  const T=timeline(), n=T.cols.length, Wd=640,H=300,pad=44, X=i=>pad+i*(Wd-2*pad)/Math.max(n-1,1), Y=v=>H-pad-v/100*(H-2*pad), cl=['#2a5bd7','#e07b00','#1f8a4c'];
+  const opts=i=>D.universities.map((u,j)=>`<option value="${j}" ${j===histSel[i]?'selected':''}>${esc(u.name)}</option>`).join('');
+  let s=[0,25,50,75,100].map(v=>`<line x1="${pad}" x2="${Wd-pad}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--br)"/><text x="${pad-6}" y="${Y(v)+4}" text-anchor="end">${v}</text>`).join('')+T.cols.map((c,i)=>`<text x="${X(i)}" y="${H-14}" text-anchor="middle">${c}</text>`).join('');
+  histSel.forEach((u,k)=>{const pts=T.out[u].map((o,i)=>o.index==null?null:[X(i),Y(o.index)]).filter(Boolean);s+=`<polyline fill="none" stroke="${cl[k]}" stroke-width="2.5" points="${pts.map(p=>p.join(',')).join(' ')}"/>`+pts.map(p=>`<circle cx="${p[0]}" cy="${p[1]}" r="4" fill="${cl[k]}"/>`).join('')});
+  const arrow=(o,p)=>!p||o.rank==null||p.rank==null?'':o.rank<p.rank?` <span class="ok">▲${p.rank-o.rank}</span>`:o.rank>p.rank?` <span class="bad">▼${o.rank-p.rank}</span>`:' <span class="mut">=</span>';
+  const order=[...rs];
+  return `<div class="card"><b>История оценок</b> <span class="mut">Индекс по годам при текущих весах. Последняя точка рассчитывается по загруженным данным, предыдущие берутся из сохранённых снимков (в демо синтетические).</span><p>${[0,1,2].map(i=>`<select onchange="histSel[${i}]=+this.value;render()">${opts(i)}</select> `).join('')}</p>
+  <svg viewBox="0 0 ${Wd} ${H}" width="100%">${s}</svg><div>${histSel.map((u,k)=>`<span class="chip" style="border-color:${cl[k]}">${esc(D.universities[u].name)}</span>`).join('')}</div></div>
+  <div class="card"><b>Места по годам</b><table><tr><th>Вуз</th>${T.cols.map(c=>`<th class="num">${c}</th>`).join('')}</tr>
+  ${order.map(r=>`<tr><td>${esc(r.name)}</td>${T.out[r.i].map((o,i)=>`<td class="num">${o.rank??'—'}${arrow(o,T.out[r.i][i-1])}</td>`).join('')}</tr>`).join('')}</table>
+  <p><button class="act" onclick="snap()">Скачать снимок текущего расчёта (JSON)</button></p>
+  <p class="mut">Снимок содержит оценки критериев 0–100. Добавьте его в поле history вуза, чтобы накапливать динамику. Для сопоставимости лет методика и таксономия должны оставаться неизменными; при изменении методики пересчитывайте историю заново.</p></div>`},
+card(rs){
+  const r=rs.find(x=>x.i===sel)||rs[0], e=r.ev, u=r.u;
+  return `<div class="card"><select onchange="sel=+this.value;render()">${D.universities.map((x,i)=>`<option value="${i}" ${i===r.i?'selected':''}>${esc(x.name)}</option>`).join('')}</select>
+  <h2>${esc(r.name)}: место ${r.rank}, индекс ${r.index.toFixed(1)} (устойчивость ${r.rng[0]}–${r.rng[1]})</h2><div class="g"><div>${radar([r])}</div><div>
+  ${CR.map(([k,l])=>`<div>${l}: <b>${r.s[k]==null?'нет данных':r.s[k].toFixed(0)}</b>${r.s[k]==null?'':bar(r.s[k])}</div>`).join('')}</div></div></div>
+  <div class="card"><b>На чём основана оценка</b>
+  <p><b>Выпускники.</b> Программы: ${u.programs.map(p=>`<span class="chip">${esc(p.field)}: ${p.graduates_per_year}/год</span>`).join('')} Оценено ${u.graduates.n_assessed} чел. (агрегат, без персональных данных). Источник: ${esc(u.graduates.source)}. ${r.s.grad==null?'<span class="bad">Группа меньше порога '+K+', критерий исключён.</span>':''}</p>
+  <p><b>Преподаватели.</b> Штат ${u.faculty.staff_n}, публикаций на сотрудника ${u.faculty.pubs_per_staff}, доля технологических тем ${(u.faculty.tech_topic_share*100).toFixed(0)}%. Источник: ${esc(u.faculty.source)}.</p>
+  <p><b>Технологии и доказательства.</b></p>
+  <table><tr><th>Технология</th><th>Тип доказательства</th><th>Вес</th><th>Проверено</th><th>Источник</th></tr>
+  ${u.tech_evidence.map(x=>`<tr><td>${esc(x.tech)}</td><td>${esc(x.evidence_type)}</td><td class="num">${ESTR[x.evidence_type]}</td><td>${x.verified?'<span class="ok">да</span>':'<span class="bad">нет (вес ×0,3)</span>'}</td><td class="mut">${esc(x.source)}, ${x.year}</td></tr>`).join('')}</table>
+  <p><b>Учебные материалы.</b> В текстах найдены технологические темы: ${e.tech.map(t=>`<span class="chip">${esc(t)}</span>`).join('')||'—'}; устаревшие признаки: ${e.leg.map(t=>`<span class="chip bad">${esc(t)}</span>`).join('')||'не найдены'}; практическая направленность: ${e.pr.map(t=>`<span class="chip">${esc(t)}</span>`).join('')||'—'}; структура: ${e.st.map(t=>`<span class="chip">${esc(t)}</span>`).join('')||'—'}; объём ${e.nw} слов.</p>
+  ${e.vec?`<p><b>Векторный анализ (${esc(D.vectors.method)}${VMODE==='vec'?', используется в расчёте':', не используется: выбран метод ключевых слов'}).</b> Сходство корпуса материалов с технологическим профилем: ${e.vec.tech_similarity.toFixed(3)}; наибольший вклад дают основы слов: ${(e.vec.top_terms||[]).map(x=>`<span class="chip">${esc(x)}</span>`).join('')}</p>`:''}
+  <p class="mut">Фрагмент (${esc(u.programs[0].courses[0].source)}): ${esc(u.programs[0].courses[0].text.slice(0,300))}</p></div>`},
+compare(rs){
+  const opts=i=>D.universities.map((u,j)=>`<option value="${j}" ${j===cmp[i]?'selected':''}>${esc(u.name)}</option>`).join('');
+  const sr=cmp.map(i=>rs.find(r=>r.i===i)).filter(Boolean);
+  return `<div class="card">${[0,1,2].map(i=>`<select onchange="cmp[${i}]=this.value===''?undefined:+this.value;cmp=cmp.filter(x=>x!==undefined);render()"><option value="">—</option>${opts(i)}</select> `).join('')}
+  <div class="g"><div>${radar(sr)}</div><div><table><tr><th></th>${sr.map(s=>`<th>${esc(s.name)}</th>`).join('')}</tr>
+  ${CR.map(([k,l])=>`<tr><td>${l}</td>${sr.map(s=>`<td class="num">${s.s[k]==null?'—':s.s[k].toFixed(0)}</td>`).join('')}</tr>`).join('')}
+  <tr><td><b>Индекс</b></td>${sr.map(s=>`<td class="num"><b>${s.index.toFixed(1)}</b></td>`).join('')}</tr></table></div></div></div>`},
+employer(rs){
+  const req=emp.split(',').map(s=>s.trim()).filter(Boolean);
+  const rows=rs.map(r=>{const cs=r.u.graduates.competency_share,txt=r.u.programs.flatMap(p=>p.courses.map(c=>c.text)).join(' ').toLowerCase(),low=Object.fromEntries(Object.entries(cs).map(([k,v])=>[k.toLowerCase(),v]));
+    const part=req.map(q=>{const v=low[q.toLowerCase()];if(v!=null&&r.u.graduates.n_assessed>=K)return {q,c:v,src:'оценивание'};if(txt.includes(q.toLowerCase().slice(0,Math.max(5,q.length-2))))return {q,c:.3,src:'только в материалах'};return {q,c:0,src:'нет'}});
+    return {r,part,cov:req.length?part.reduce((a,p)=>a+p.c,0)/req.length*100:0}}).sort((a,b)=>b.cov-a.cov);
+  return `<div class="card"><b>Требуемые компетенции работодателя</b> <span class="mut">(через запятую)</span><textarea oninput="emp=this.value">${esc(emp)}</textarea><button class="act" onclick="render()">Рассчитать покрытие</button></div>
+  <div class="card"><table><tr><th>Вуз</th><th>Покрытие</th><th>Слабые места (менее 50%)</th></tr>${rows.map(x=>`<tr><td>${esc(x.r.name)}</td><td class="num"><b>${x.cov.toFixed(0)}%</b>${bar(x.cov)}</td><td>${x.part.filter(p=>p.c<.5).map(p=>`<span class="chip bad">${esc(p.q)} (${p.src})</span>`).join('')||'<span class="ok">нет</span>'}</td></tr>`).join('')}</table>
+  <p class="mut">Покрытие по компетенции равно доле выпускников, у которых она подтверждена оцениванием (агрегат). Если подтверждений нет, но тема есть в материалах, засчитывается 0,3.</p></div>`},
+valid(rs){
+  const names=D.universities.map(u=>u.name), modelRank=Object.fromEntries(rs.map(r=>[r.name,r.rank])), ex=D.experts||[], ER=D.external_rankings||[];
+  const corr=(ranks)=>{const common=names.filter(n=>ranks[n]!=null);if(common.length<4)return null;
+    const a=rankOf(common.map(n=>modelRank[n])), b=rankOf(common.map(n=>ranks[n]));return {rho:spearman(a,b),n:common.length}};
+  const rows=ER.map(e=>{const c=corr(e.ranks);let v='';if(c){const ok=e.expected==='высокая'?c.rho>=.5:Math.abs(c.rho)<.5;v=ok?'<span class="ok">соответствует ожиданию</span>':'<span class="bad">не соответствует ожиданию</span>'}
+    return `<tr><td>${esc(e.name)}<div class="mut">${esc(e.note||'')}</div></td><td class="num">${e.year}</td><td>${esc(e.expected)}</td><td class="num">${c?c.n:'—'}</td><td class="num"><b>${c?c.rho.toFixed(2):'—'}</b></td><td>${v}</td></tr>`}).join('');
+  let exHtml='';
+  if(ex.length){const M=ex.map(e=>names.map(n=>e.ranking[n])),cons=names.map((n,i)=>M.reduce((a,r)=>a+r[i],0)/M.length),consR=rankOf(cons),mR=names.map(n=>modelRank[n]);
+    exHtml=`<div class="card"><b>Дополнительно: экспертная панель</b> <span class="mut">(необязательный слой)</span>
+    <p>${ex.map(e=>`<span class="chip">${esc(e.role)}</span>`).join('')}</p><p class="mut">${esc(D.expert_protocol||'')}</p>
+    <p>Согласованность экспертов (W Кендалла): <b>${kendallW(M).toFixed(2)}</b>. Корреляция модели с консенсусом (Спирмен): <b>${spearman(mR,consR).toFixed(2)}</b>.</p></div>`}
+  return `<div class="card"><b>Валидация по известным рейтингам</b>
+  <p class="mut">Для каждого внешнего рейтинга считается корреляция Спирмена на пересечении вузов (рейтинги покрывают не все вузы). Для каждого рейтинга заранее задаётся ожидаемая связь: высокая для близких по смыслу (конвергентная валидность) и слабая для зависящих от размера и узнаваемости (дискриминантная). Если связь высокая со всеми подряд, новый рейтинг ничего не добавляет. Если низкая с близкими, модель требует калибровки.</p>
+  <table><tr><th>Рейтинг-эталон</th><th>Год</th><th>Ожидаемая связь</th><th>Вузов в пересечении</th><th>Спирмен</th><th>Вывод</th></tr>${rows||'<tr><td colspan="6">В данных нет поля external_rankings.</td></tr>'}</table>
+  <p class="mut">В демо рейтинги-эталоны синтетические. В реальной версии подключаются, например, национальные и международные рейтинги университетов и предметные рейтинги с учётом условий их использования. Внешние рейтинги измеряют другое (репутацию, науку, размер), поэтому корреляция проверяет здравость модели, а не её абсолютную точность. Корреляция около 1 с одним из них означала бы дублирование.</p></div>${exHtml}`},
+data(){
+  const rows=D.universities.map(u=>{const ev=u.tech_evidence,v=ev.filter(e=>e.verified).length;return `<tr><td>${esc(u.name)}</td><td class="num">${u.programs.length}</td><td class="num">${nGrad(u)}</td><td class="num">${u.graduates.n_assessed}</td><td class="num">${u.faculty.staff_n}</td><td class="num">${v}/${ev.length}</td></tr>`}).join('');
+  return `<div class="card"><b>Паспорт данных</b>
+  <table><tr><th>Вуз</th><th>Программ</th><th>Выпускников в год</th><th>Оценено выпускников</th><th>Штат (агрегат)</th><th>Технологии: проверено/заявлено</th></tr>${rows}</table></div>
+  <div class="card"><b>Персональные данные</b>
+  <ul><li>Система работает только с агрегатами: числа и доли по вузу или программе. Профилей студентов, выпускников и преподавателей нет.</li>
+  <li>Компетенции выпускников берутся из агрегированных результатов итогового оценивания и опросов работодателей, которые передаёт сам вуз (на уровне программы).</li>
+  <li>Публикации преподавателей берутся как агрегат по аффилиации организации из открытых баз, а не как список людей.</li>
+  <li>Порог k=${K}: группы меньше ${K} человек подавляются, критерий исключается.</li>
+  <li>При загрузке файл проверяется: поля вроде ФИО, e-mail, телефона, паспорта, даты рождения отклоняются, а список персон вместо агрегата не принимается. Обработка идёт локально в браузере.</li></ul></div>
+  <div class="card"><b>Какие технологии использует вуз и как это проверить</b>
+  <p>Каждое заявление о технологии записывается с типом доказательства, источником и годом. Вес зависит от надёжности: договор с индустрией 0,9, репозиторий 0,8, публикация 0,7, рабочая программа 0,6, самодекларация 0,2. Непроверенное доказательство считается с коэффициентом 0,3.</p>
+  <p>Проверка: минимум два независимых типа источников для высокого балла, выборочная проверка экспертами (рабочая программа, репозиторий, договор), даты не старше трёх лет. Утверждение без источника в расчёт не берётся.</p></div>
+  <div class="card"><b>Как считается рейтинг</b>
+  <ul><li><b>Новизна</b> = 0,5 × доля технологических тем в учебных текстах + 0,5 × взвешенные доказательства использования технологий − штраф за устаревший контент.</li>
+  <li><b>Выпускники</b> = средняя доля выпускников с подтверждённой компетенцией по таксономии из ${TAXLIST.length} компетенций.</li>
+  <li><b>Преподаватели</b> = 0,5 × доля технологических тем + 0,5 × публикации на сотрудника (логарифмическая шкала).</li>
+  <li><b>Качество материалов</b> = 0,4 × практическая направленность + 0,4 × структурные элементы + 0,2 × лексическое разнообразие.</li>
+  <li>Каждый критерий нормируется 0–100 внутри выборки. Индекс = Σ(вес × критерий), веса в сумме 1.</li>
+  <li><b>Нормировка на размер.</b> По умолчанию критерии выпускников и преподавателей считаются на одного человека, поэтому вуз не получает преимущества за размер. Режим «масштаб» добавляет абсолютный вклад на логарифмической шкале.</li>
+  <li><b>История.</b> Снимки оценок критериев по годам хранятся в поле history; места по годам пересчитываются при текущих весах.</li>
+  <li><b>Атлас.</b> Горизонтальная ось: взвешенное среднее новизны и качества; вертикальная: выпускников и преподавателей.</li></ul>
+  <p class="mut">Это эвристики для демонстрации. Ограничения: ключевые слова вместо смыслового анализа, условная таксономия, нормировка зависит от состава выборки. Рейтинг экспертно-поддерживающий и требует валидации.</p></div>
+  <div class="card"><b>Свои данные</b><p>Загрузка, шаблоны, сбор и векторизация находятся на вкладке «Загрузка данных». Метод анализа текста: <b>${VMODE==='vec'?'векторный (TF-IDF или эмбеддинги)':'ключевые слова'}</b>.</p></div>`}
+};
+const TABS=[['load','Загрузка данных'],['rank','Рейтинг'],['atlas','Атлас'],['hist','История'],['card','Карточка вуза'],['compare','Сравнение'],['employer','Запрос работодателя'],['valid','Валидация'],['data','Методика и паспорт']];
+function dl(){const rs=compute(),b=new Blob([toCSV(rs)],{type:'text/csv'}),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='ranking.csv';a.click()}
+function scan(o){if(Array.isArray(o)){o.forEach(x=>scan(x));return}if(o&&typeof o==='object'){for(const k of Object.keys(o)){if(BAD.test(k))throw new Error('Недопустимое поле «'+k+'»: персональные данные не принимаются');scan(o[k])}}}
+const norm=s=>String(s||'').trim().toLowerCase().replace(/ё/g,'е');
+const num=v=>{const x=parseFloat(String(v??'').replace(',','.').replace('%',''));return isNaN(x)?null:x};
+const findU=(d,name)=>d.universities.find(u=>norm(u.name)===norm(name));
+const YES=['да','1','true','yes','y','+'];
+function normalizeD(d){
+  d.universities=d.universities||[];d.external_rankings=d.external_rankings||[];d.experts=d.experts||[];
+  d.universities.forEach(u=>{u.programs=u.programs||[];u.programs.forEach(p=>{p.courses=p.courses||[];p.graduates_per_year=p.graduates_per_year||0});
+    u.graduates=Object.assign({n_assessed:0,competency_share:{},source:''},u.graduates||{});
+    u.faculty=Object.assign({staff_n:0,pubs_per_staff:0,tech_topic_share:0,source:''},Array.isArray(u.faculty)?{}:(u.faculty||{}));
+    u.tech_evidence=u.tech_evidence||[];u.history=u.history||[]});
+  return d}
+function problems(){const p=[],n=D.universities.length;if(n<3)p.push('Нужно минимум 3 вуза (сейчас '+n+'). Загрузите слои 1 и 2.');
+  D.universities.forEach(u=>{if(!u.programs.some(x=>x.courses.some(c=>c.text)))p.push('У вуза «'+u.name+'» нет текстов учебных материалов (слой 2).')});return p}
+function changed(){CACHE=null;const n=D.universities.length;sel=0;cmp=[0,1].filter(i=>i<n);histSel=[0,1,2].filter(i=>i<n);setBanner();render()}
+function mut(){D=JSON.parse(JSON.stringify(D));return D}
+
+// ---------- CSV ----------
+function parseCSV(text){
+  text=text.replace(/^\ufeff/,'');const first=text.split(/\r?\n/)[0]||'';
+  const delim=first.split(';').length>first.split(',').length?';':(first.includes('\t')?'\t':',');
+  const rows=[];let row=[],cur='',q=false;
+  for(let i=0;i<text.length;i++){const c=text[i];
+    if(q){if(c==='"'){if(text[i+1]==='"'){cur+='"';i++}else q=false}else cur+=c}
+    else if(c==='"')q=true;else if(c===delim){row.push(cur);cur=''}
+    else if(c==='\n'||c==='\r'){if(c==='\r'&&text[i+1]==='\n')i++;row.push(cur);cur='';if(row.some(x=>x!==''))rows.push(row);row=[]}
+    else cur+=c}
+  if(cur!==''||row.length){row.push(cur);if(row.some(x=>x!==''))rows.push(row)}
+  if(!rows.length)return [];
+  const head=rows.shift().map(h=>h.trim().toLowerCase());
+  return rows.map(r=>Object.fromEntries(head.map((h,i)=>[h,(r[i]??'').trim()])));
+}
+function csvOut(cols,rows){const q=v=>{v=v==null?'':String(v);return /[;"\n\r]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};return '\ufeff'+cols.join(';')+'\n'+rows.map(r=>cols.map(c=>q(r[c])).join(';')).join('\n')}
+function download(name,text,mime){const b=new Blob([text],{type:mime||'text/csv'}),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=name;a.click()}
+
+// ---------- слои данных ----------
+const matchTax=c=>TAXLIST.find(t=>norm(t)===norm(c));
+const LAYERS=[
+{id:'universities',file:'universities.csv',title:'1. Вузы и образовательные программы',cols:['university','region','field','graduates_per_year'],
+ desc:'Одна строка = одно направление подготовки вуза. graduates_per_year: число выпускников в год (агрегат). Название вуза служит ключом для всех остальных файлов, пишите его одинаково.',
+ where:'Сайт вуза, раздел «Сведения об образовательной организации» → «Образование» (перечень программ и численность обучающихся и выпускников); мониторинг эффективности образовательных организаций Минобрнауки (monitoring.miccedu.ru); открытые данные вуза.',
+ priv:'Только числа по направлению. Никаких списков студентов.',
+ st:d=>d.universities.length+' вузов, '+d.universities.reduce((a,u)=>a+u.programs.length,0)+' программ',
+ exp:d=>d.universities.flatMap(u=>u.programs.map(p=>({university:u.name,region:u.region||'',field:p.field,graduates_per_year:p.graduates_per_year}))),
+ imp:(rows,d,warn)=>{const m=new Map();rows.forEach(r=>{if(!r.university)return;const k=norm(r.university);if(!m.has(k))m.set(k,{name:r.university,region:r.region,programs:[]});if(r.field)m.get(k).programs.push({field:r.field,graduates_per_year:num(r.graduates_per_year)||0})});
+  const old=d.universities;d.universities=[...m.values()].map(n=>{const o=old.find(x=>norm(x.name)===norm(n.name));
+    n.programs=n.programs.map(p=>{const op=o&&o.programs.find(x=>norm(x.field)===norm(p.field));return {...p,courses:op?op.courses:[]}});
+    return o?{...o,name:n.name,region:n.region,programs:n.programs}:n});d.synthetic=false;return d.universities.length+' вузов'}},
+{id:'courses',file:'courses.csv',title:'2. Учебные материалы (тексты)',cols:['university','field','title','text','source','year'],
+ desc:'Одна строка = одна дисциплина. В text помещается текст рабочей программы дисциплины или аннотации (до нескольких тысяч слов). source: ссылка на документ, year: год версии.',
+ where:'Рабочие программы дисциплин (РПД), учебные планы и ФОС на сайте вуза в разделе «Образование»; электронная образовательная среда (открытые курсы); платформы онлайн-курсов. Автоматически: collect_rpd.py по списку ссылок (кнопка ниже готовит шаблон).',
+ priv:'Тексты программ публичны и не содержат данных о людях. Удалите ФИО авторов, если они попали в текст.',
+ st:d=>{const n=d.universities.filter(u=>u.programs.some(p=>p.courses.length)).length;return n+' вузов с текстами, '+d.universities.reduce((a,u)=>a+u.programs.reduce((b,p)=>b+p.courses.length,0),0)+' дисциплин'},
+ exp:d=>d.universities.flatMap(u=>u.programs.flatMap(p=>p.courses.map(c=>({university:u.name,field:p.field,title:c.title,text:c.text,source:c.source,year:c.year})))),
+ imp:(rows,d,warn)=>{d.universities.forEach(u=>u.programs.forEach(p=>p.courses=[]));let n=0;
+  rows.forEach(r=>{const u=findU(d,r.university);if(!u){warn.push('вуз не найден: '+r.university);return}
+   let p=u.programs.find(x=>norm(x.field)===norm(r.field))||(r.field?null:u.programs[0]);
+   if(!p){p={field:r.field||'Без указания направления',graduates_per_year:0,courses:[]};u.programs.push(p)}
+   p.courses.push({title:r.title,text:r.text,source:r.source,year:num(r.year)});n++});return n+' дисциплин'}},
+{id:'graduates',file:'graduates.csv',title:'3. Компетенции выпускников (агрегат)',cols:['university','n_assessed','competency','share','source'],
+ desc:'Одна строка = одна компетенция вуза. share: доля выпускников, у которых компетенция подтверждена (0–1 или в процентах). n_assessed: сколько человек оценено (повторяется в строках вуза). Если оценено меньше '+K+' человек, критерий для вуза исключается. Таксономия: '+TAXLIST.length+' компетенций (см. вкладку «Методика»).',
+ where:'Передаёт сам вуз: агрегированные результаты итоговой аттестации и оценивания по компетенциям, опросы работодателей и выпускников, данные мониторинга трудоустройства. Берите только итоговые доли по программе или вузу.',
+ priv:'Индивидуальные результаты и анкеты не загружаются. Только доли и размер группы.',
+ st:d=>d.universities.filter(u=>u.graduates.n_assessed>0).length+' вузов с данными',
+ exp:d=>d.universities.flatMap(u=>Object.entries(u.graduates.competency_share).map(([c,s])=>({university:u.name,n_assessed:u.graduates.n_assessed,competency:c,share:s,source:u.graduates.source}))),
+ imp:(rows,d,warn)=>{d.universities.forEach(u=>u.graduates={n_assessed:0,competency_share:{},source:''});let n=0;
+  rows.forEach(r=>{const u=findU(d,r.university);if(!u){warn.push('вуз не найден: '+r.university);return}const g=u.graduates;
+   if(num(r.n_assessed)!=null)g.n_assessed=num(r.n_assessed);if(r.source)g.source=r.source;
+   if(r.competency){let s=num(r.share);if(s==null)return;if(s>1)s/=100;const c=matchTax(r.competency);if(!c)warn.push('компетенция вне таксономии (не учтена в расчёте): '+r.competency);g.competency_share[c||r.competency]=s;n++}});return n+' значений'}},
+{id:'faculty',file:'faculty.csv',title:'4. Преподаватели (агрегат)',cols:['university','staff_n','pubs_per_staff','tech_topic_share','source'],
+ desc:'Одна строка = один вуз. staff_n: число научно-педагогических работников. pubs_per_staff: публикаций на сотрудника в год. tech_topic_share: доля публикаций по технологическим темам (0–1). Если штат меньше '+K+', критерий исключается.',
+ where:'Публикации: OpenAlex (api.openalex.org, открыт), РИНЦ/eLIBRARY по организации, Scopus или Web of Science по лицензии. Штат: сайт вуза («Педагогический состав», только количество) или мониторинг Минобрнауки. Автоматически: кнопка OpenAlex ниже или collect_openalex.py.',
+ priv:'Только агрегаты по организации. Профили и списки преподавателей не нужны и не принимаются.',
+ st:d=>d.universities.filter(u=>u.faculty.staff_n>0).length+' вузов с данными',
+ exp:d=>d.universities.map(u=>({university:u.name,staff_n:u.faculty.staff_n,pubs_per_staff:u.faculty.pubs_per_staff,tech_topic_share:u.faculty.tech_topic_share,source:u.faculty.source})),
+ imp:(rows,d,warn)=>{d.universities.forEach(u=>u.faculty={staff_n:0,pubs_per_staff:0,tech_topic_share:0,source:''});let n=0;
+  rows.forEach(r=>{const u=findU(d,r.university);if(!u){warn.push('вуз не найден: '+r.university);return}let s=num(r.tech_topic_share)||0;if(s>1)s/=100;
+   u.faculty={staff_n:num(r.staff_n)||0,pubs_per_staff:num(r.pubs_per_staff)||0,tech_topic_share:s,source:r.source||''};n++});return n+' вузов'}},
+{id:'tech_evidence',file:'tech_evidence.csv',title:'5. Технологии и доказательства их использования',cols:['university','tech','evidence_type','source','year','verified'],
+ desc:'Одна строка = одно заявление «вуз использует технологию». evidence_type: договор с индустрией, репозиторий, публикация, РПД или самодекларация. verified: да или нет (проверено ли вами по источнику). Вес зависит от типа, непроверенное считается с коэффициентом 0,3.',
+ where:'Публичные репозитории организации вуза (GitHub, GitLab), открытые реестры патентов и программ Роспатента, публикации, пресс-релизы и договоры с индустрией, РПД. Подтверждайте минимум двумя независимыми типами источников.',
+ priv:'Только организации и технологии. Имена разработчиков не нужны.',
+ st:d=>d.universities.reduce((a,u)=>a+u.tech_evidence.length,0)+' записей',
+ exp:d=>d.universities.flatMap(u=>u.tech_evidence.map(e=>({university:u.name,tech:e.tech,evidence_type:e.evidence_type,source:e.source,year:e.year,verified:e.verified?'да':'нет'}))),
+ imp:(rows,d,warn)=>{d.universities.forEach(u=>u.tech_evidence=[]);let n=0;
+  rows.forEach(r=>{const u=findU(d,r.university);if(!u){warn.push('вуз не найден: '+r.university);return}
+   if(!(r.evidence_type in ESTR))warn.push('неизвестный тип доказательства «'+r.evidence_type+'», вес 0,2');
+   u.tech_evidence.push({tech:r.tech,evidence_type:r.evidence_type,source:r.source,year:num(r.year),verified:YES.includes(norm(r.verified))});n++});return n+' записей'}},
+{id:'external_rankings',file:'external_rankings.csv',title:'6. Внешние рейтинги для валидации',cols:['ranking','year','expected','note','university','rank'],
+ desc:'Одна строка = место одного вуза в одном рейтинге. expected: ожидаемая связь с вашей моделью, «высокая» (близкий по смыслу рейтинг) или «слабая» (зависит от размера и узнаваемости). Покрывать все вузы не обязательно.',
+ where:'Публичные таблицы рейтингов: RAEX («Эксперт РА»), Национальный рейтинг университетов (Интерфакс), QS, THE, ARWU и предметные рейтинги. Вносите только место и год, ссылку на источник в note. Проверьте условия использования данных каждого рейтинга.',
+ priv:'Публичные данные об организациях.',
+ st:d=>d.external_rankings.length+' рейтингов',
+ exp:d=>d.external_rankings.flatMap(e=>Object.entries(e.ranks).map(([n,r])=>({ranking:e.name,year:e.year,expected:e.expected,note:e.note,university:n,rank:r}))),
+ imp:(rows,d,warn)=>{const m=new Map();rows.forEach(r=>{const k=r.ranking+'|'+r.year;if(!m.has(k))m.set(k,{name:r.ranking,year:num(r.year),expected:r.expected||'высокая',note:r.note||'',ranks:{}});
+   const u=findU(d,r.university);if(!u){warn.push('вуз не найден (пропущен): '+r.university);return}const x=num(r.rank);if(x!=null)m.get(k).ranks[u.name]=x});
+  d.external_rankings=[...m.values()];return d.external_rankings.length+' рейтингов'}},
+{id:'history',file:'history.csv',title:'7. История оценок (снимки прошлых расчётов)',cols:['university','year','nov','grad','fac','qual'],
+ desc:'Одна строка = снимок вуза за год: оценки четырёх критериев 0–100 по той же методике. Получить можно кнопкой «Скачать снимок» на вкладке «История» после очередного расчёта.',
+ where:'Ваши прошлые расчёты по этой методике. Методика и таксономия должны быть теми же, иначе годы несопоставимы.',
+ priv:'Агрегаты по вузам.',
+ st:d=>d.universities.filter(u=>u.history.length).length+' вузов с историей',
+ exp:d=>d.universities.flatMap(u=>u.history.map(h=>({university:u.name,year:h.year,nov:h.nov,grad:h.grad,fac:h.fac,qual:h.qual}))),
+ imp:(rows,d,warn)=>{d.universities.forEach(u=>u.history=[]);let n=0;rows.forEach(r=>{const u=findU(d,r.university);if(!u){warn.push('вуз не найден: '+r.university);return}
+   u.history.push({year:num(r.year),nov:num(r.nov),grad:num(r.grad),fac:num(r.fac),qual:num(r.qual)});n++});d.universities.forEach(u=>u.history.sort((a,b)=>a.year-b.year));return n+' снимков'}},
+{id:'experts',file:'experts.csv',title:'8. Экспертные ранги (необязательно)',cols:['role','university','rank'],
+ desc:'Одна строка = место вуза в ранжировании одного эксперта. role: обезличенная роль (например «работодатель (HR)»). Для оценки согласованности нужны ранжирования всех вузов.',
+ where:'Опрос экспертной панели по единой анкете, слепой, без оценки собственного вуза.',
+ priv:'Хранятся роли, а не имена экспертов.',
+ st:d=>d.experts.length+' экспертов',
+ exp:d=>d.experts.flatMap(e=>Object.entries(e.ranking).map(([n,r])=>({role:e.role,university:n,rank:r}))),
+ imp:(rows,d,warn)=>{const m=new Map();rows.forEach(r=>{const u=findU(d,r.university);if(!u){warn.push('вуз не найден: '+r.university);return}if(!m.has(r.role))m.set(r.role,{role:r.role,ranking:{}});m.get(r.role).ranking[u.name]=num(r.rank)});
+  d.experts=[...m.values()].filter(e=>d.universities.every(u=>e.ranking[u.name]!=null));if(d.experts.length<m.size)warn.push('исключены эксперты, не оценившие все вузы');return d.experts.length+' экспертов'}}
+];
+function loadLayer(id,input){const f=input.files[0];if(!f)return;const L=LAYERS.find(x=>x.id===id);
+  f.text().then(txt=>{try{const rows=parseCSV(txt);if(!rows.length)throw new Error('файл пуст');
+    Object.keys(rows[0]).forEach(h=>{if(BAD.test(h))throw new Error('Недопустимая колонка «'+h+'»: персональные данные не принимаются')});
+    const miss=L.cols.filter(c=>!(c in rows[0]));if(miss.length)throw new Error('Нет колонок: '+miss.join(', '));
+    mut();const warn=[];const msg=L.imp(rows,D,warn);normalizeD(D);HUBLOG[id]={ok:msg+' из файла '+f.name,warn};changed()}
+   catch(e){HUBLOG[id]={err:e.message};render()}})}
+function dlTpl(id){const L=LAYERS.find(x=>x.id===id),names=DEMO.universities.slice(0,2).map(u=>u.name);
+  const rows=L.exp(DEMO).filter(r=>!r.university||names.includes(r.university)).slice(0,30);download(L.file,csvOut(L.cols,rows))}
+function dlCur(id){const L=LAYERS.find(x=>x.id===id);download(L.file,csvOut(L.cols,L.exp(D)))}
+function dlRpdUrls(){const rows=D.universities.flatMap(u=>u.programs.map(p=>({university:u.name,field:p.field,title:'',url:'',year:''})));download('rpd_urls.csv',csvOut(['university','field','title','url','year'],rows.length?rows:[{university:'Название вуза',field:'Направление',title:'Название дисциплины',url:'https://...',year:2025}]))}
+function dlJSON(){download('dataset.json',JSON.stringify(D,null,1),'application/json')}
+function newEmpty(){D=normalizeD({synthetic:false,schema:3,current_year:new Date().getFullYear(),universities:[]});HUBLOG={};OA=[];changed()}
+function resetDemo(){D=DATA;HUBLOG={};OA=[];VMODE='kw';changed()}
+function up(f){if(!f)return;f.text().then(t=>{try{const j=JSON.parse(t);scan(j);
+  if(!Array.isArray(j.universities))throw new Error('Нужно поле universities');
+  j.universities.forEach(u=>{if(Array.isArray(u.faculty))throw new Error('faculty должен быть агрегатом (staff_n, pubs_per_staff, tech_topic_share), а не списком людей')});
+  D=normalizeD(j);HUBLOG={};changed()}catch(e){alert(e.message||'Неверный формат JSON')}})}
+
+// ---------- сбор из OpenAlex (в браузере) ----------
+function oaTable(){if(!OA.length)return '<span class="mut">Результатов пока нет.</span>';
+  return `<table><tr><th>Вуз (ваше название)</th><th>Найдено в OpenAlex</th><th>Работ всего</th><th>Из них ИТ (Computer Science)</th><th>Доля ИТ</th></tr>${OA.map(o=>o.err?`<tr><td>${esc(o.name)}</td><td colspan="4" class="bad">${esc(o.err)}</td></tr>`:`<tr><td>${esc(o.name)}</td><td>${esc(o.found)} <span class="mut">(${esc(o.country||'')})</span></td><td class="num">${o.total}</td><td class="num">${o.tech}</td><td class="num">${o.total?(o.tech/o.total*100).toFixed(0)+'%':'—'}</td></tr>`).join('')}</table>`}
+async function oaCollect(){
+  const y2=new Date().getFullYear()-1,y1=y2-4;OA=[];const out=document.getElementById('oa_out');
+  for(const u of D.universities){
+    try{const q=u.name.replace(/\(демо\)/i,'').trim();
+      const s=await (await fetch('https://api.openalex.org/institutions?per-page=3&search='+encodeURIComponent(q))).json();
+      const inst=s.results&&s.results[0];if(!inst){OA.push({name:u.name,err:'организация не найдена'})}
+      else{const id=inst.id.split('/').pop(),base=`https://api.openalex.org/works?per-page=1&filter=institutions.id:${id},publication_year:${y1}-${y2}`;
+        const a=await (await fetch(base)).json(),b=await (await fetch(base+',primary_topic.field.id:17')).json();
+        OA.push({name:u.name,id,found:inst.display_name,country:inst.country_code,total:a.meta.count,tech:b.meta.count,y1,y2})}
+    }catch(e){OA.push({name:u.name,err:'ошибка запроса: '+e.message+' (проверьте сеть; запрос идёт из вашего браузера)'})}
+    if(out)out.innerHTML=oaTable()}
+}
+function oaApply(){const ok=OA.filter(o=>!o.err&&o.total>0);if(!ok.length){alert('Нет данных для применения');return}
+  mut();ok.forEach(o=>{const u=findU(D,o.name);if(!u)return;const yrs=o.y2-o.y1+1;
+    u.faculty.tech_topic_share=o.tech/o.total;if(u.faculty.staff_n>0)u.faculty.pubs_per_staff=+(o.total/yrs/u.faculty.staff_n).toFixed(2);
+    u.faculty.source=`OpenAlex, агрегат по организации «${o.found}» (${o.id}), ${o.y1}–${o.y2}; доля ИТ = работы поля Computer Science`});
+  HUBLOG.faculty={ok:'применены данные OpenAlex для '+ok.length+' вузов (проверьте соответствие организаций!)',warn:['staff_n нужно заполнить из слоя 4: публикации на сотрудника считаются только при известном штате']};changed()}
+
+// ---------- векторизация (TF-IDF в браузере) ----------
+const tokens=t=>words(t).filter(w=>w.length>3).map(w=>w.slice(0,6));
+function vectorizeTfidf(){
+  mut();const docs=D.universities.map(u=>tokens(u.programs.flatMap(p=>p.courses.map(c=>c.text)).join(' '))),ref=tokens(TECHREF),all=[...docs,ref],N=all.length,df={};
+  all.forEach(d=>new Set(d).forEach(t=>df[t]=(df[t]||0)+1));
+  const vec=d=>{const tf={};d.forEach(t=>tf[t]=(tf[t]||0)+1);const v={};for(const t in tf)v[t]=(1+Math.log(tf[t]))*(Math.log((1+N)/(1+df[t]))+1);return v};
+  const nrm=v=>Math.sqrt(Object.values(v).reduce((a,x)=>a+x*x,0))||1,rv=vec(ref),rn=nrm(rv),res={};
+  D.universities.forEach((u,i)=>{const v=vec(docs[i]),vn=nrm(v);let dot=0;const terms=[];for(const t in v)if(rv[t]){const c=v[t]*rv[t]/(vn*rn);dot+=c;terms.push({t,c})}
+    terms.sort((a,b)=>b.c-a.c);res[u.name]={tech_similarity:dot,top_terms:terms.slice(0,8).map(x=>x.t)}});
+  D.vectors={method:'tf-idf (браузер)',reference:TECHREF,universities:res};VMODE='vec';HUBLOG.vec={ok:'векторы построены для '+D.universities.length+' вузов, метод переключён на векторный'};changed()}
+function upVectors(f){if(!f)return;f.text().then(t=>{try{const j=JSON.parse(t);if(!j.universities)throw new Error('нет поля universities');mut();D.vectors=j;VMODE='vec';HUBLOG.vec={ok:'загружены векторы (метод: '+(j.method||'?')+')'};changed()}catch(e){HUBLOG.vec={err:e.message};render()}})}
+function setVMode(v){VMODE=v;CACHE=null;render()}
+
+function setBanner(){document.getElementById('banner').textContent=D.synthetic?'Демонстрационные синтетические данные: вузы условные, цифры не отражают реальные организации.':'Пользовательские данные ('+D.universities.length+' вузов). Проверьте источники, лицензии и отсутствие персональных данных.'}
+function render(){
+  document.getElementById('nav').innerHTML=TABS.map(([k,l])=>`<button class="${k===tab?'on':''}" onclick="tab='${k}';render()">${l}</button>`).join('');
+  const pr=problems();let rs=null;if(!pr.length){try{rs=compute()}catch(e){pr.push('Ошибка расчёта: '+e.message)}}
+  const free=tab==='load'||tab==='data';
+  document.getElementById('app').innerHTML=(free||!pr.length)?views[tab](rs):`<div class="card"><b>Для расчёта не хватает данных</b><ul>${pr.slice(0,8).map(x=>`<li>${esc(x)}</li>`).join('')}</ul><button class="act" onclick="tab='load';render()">Перейти к загрузке данных</button></div>`;
+}
+setBanner();render();
+</script></body></html>

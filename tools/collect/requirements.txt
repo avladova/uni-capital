@@ -1,0 +1,6 @@
+requests
+beautifulsoup4
+pdfminer.six
+scikit-learn
+# необязательно, для смысловых эмбеддингов:
+# sentence-transformers

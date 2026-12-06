@@ -18,7 +18,13 @@ $$
 * **Контингент:** выборки студентов $G^{\text{stud}}(u)$, выпускников $G^{\text{grad}}(u)$ и преподавателей/практиков $G^{\text{fac}}(u)$ размерами $n^{\text{stud}}(u)$, $n^{\text{grad}}(u)$ и $n^{\text{fac}}(u)$.
 
 **Базовые пространства:**
-1. **Семантические векторы (эмбеддинги):** единичная сфера $\mathbb{S}^{d-1} = \{ v \in \mathbb{R}^d : \|v\|_2 = 1 \}$. Отображение $e(x)$ переводит текст в вектор, а $V_{\text{target}} \in \mathbb{S}^{d-1}$ задаёт эталонный технологический профиль пула.
+1. **Семантические векторы (эмбеддинги):** единичная сфера
+
+$$
+\mathbb{S}^{d-1} = \{\, v \in \mathbb{R}^d \colon \|v\|_2 = 1 \,\}.
+$$
+
+Отображение $e(x)$ переводит текст в вектор, а $V_{\text{target}} \in \mathbb{S}^{d-1}$ задаёт эталонный технологический профиль пула.
 2. **Таксономия компетенций:** список $T = \{t_1, \dots, t_M\}$ с рыночными весами востребованности $\alpha(s) = (\alpha_1(s), \dots, \alpha_M(s))$, где $\alpha_m(s) \ge 0$ и $\sum_{m=1}^M \alpha_m(s) = 1$.
 
 ---
@@ -100,14 +106,23 @@ $$C_{\text{align}}(u) = \frac{2}{|K(u)|(|K(u)| - 1)} \sum_{\{a,b\} \subset K(u)}
 *Цель раздела:* привести все критерии к шкале $[0, 100]$ без влияния выбросов и рассчитать рейтинг.
 
 1. **Квантильное масштабирование.** Для каждого критерия $j \in J$ по всем доступным организациям пула $U_j(s) = \{u \in U(s) : R_j(u) \neq \varnothing\}$ рассчитывается балл (где $Q_{0.05}$ и $Q_{0.95}$ — 5-й и 95-й перцентили, $\varepsilon > 0$):
-   $$\tilde{S}_j(u) = 100 \cdot \mathrm{clip}\left(\frac{R_j(u) - Q_{0.05}(R_j)}{Q_{0.95}(R_j) - Q_{0.05}(R_j) + \varepsilon},\; 0,\; 1\right).$$
 
-2. **Интегральный индекс.** Если суммарный вес доступных критериев организации $J(u) = \{j \in J : R_j(u) \neq \varnothing\}$ достигает порога полноты ($\sum_{j \in J(u)} w_j \ge \tau_{\text{cov}}$), вычисляется итоговый индекс и ранг $r^{\text{mode}}(u; \mathbf{w})$:
+ ```math
+\tilde{S}_j(u) = 100 \cdot \mathrm{clip}\left(
+\frac{R_j(u) - Q_{0.05}(R_j)}{Q_{0.95}(R_j) - Q_{0.05}(R_j) + \varepsilon},\;
+0,\; 1
+\right).
+```
+
+3. **Интегральный индекс.** Если суммарный вес доступных критериев организации $J(u) = \{j \in J : R_j(u) \neq \varnothing\}$ достигает порога полноты ($\sum_{j \in J(u)} w_j \ge \tau_{\text{cov}}$), вычисляется итоговый индекс и ранг $r^{\text{mode}}(u; \mathbf{w})$:
    $$I^{\text{mode}}(u; \mathbf{w}) = \mathrm{Agg}\bigl(\tilde{S}(u), \mathbf{w};\, J(u)\bigr).$$
 
-3. **Проверка устойчивости.** На $T = 400$ случайных наборах весов $\mathbf{w}^{(t)} \sim \mathrm{Dirichlet}(\mathbf{1})$ строится 90%-й доверительный интервал ранга:
+4. **Проверка устойчивости.** На $T = 400$ случайных наборах весов $\mathbf{w}^{(t)} \sim \mathrm{Dirichlet}(\mathbf{1})$ строится 90%-й доверительный интервал ранга:
 
-    $$\mathrm{CI}_{90\%}(u) = \Bigl[Q_{0.05}\bigl(\{r^{\text{mode}}(u; \mathbf{w}^{(t)})\}_{t=1}^{T}\bigr),\; Q_{0.95}\bigl(\{r^{\text{mode}}(u; \mathbf{w}^{(t)})\}_{t=1}^{T}\bigr)\Bigr].$$
+```math
+\mathrm{CI}_{90\%}(u) = \Bigl[\, Q_{0.05}\bigl(\{ r^{\text{mode}}(u;\mathbf{w}^{(t)}) \}_{t=1}^{T}\bigr),\;
+Q_{0.95}\bigl(\{ r^{\text{mode}}(u;\mathbf{w}^{(t)}) \}_{t=1}^{T}\bigr) \,\Bigr].
+```
 
 ---
 
@@ -123,5 +138,7 @@ $$Y(u; \mathbf{w}) = \mathrm{Agg}\bigl(\tilde{S}(u), \mathbf{w};\, \{\text{stud}
 
 Множество «Лидеры» $\mathcal{L}(s; \mathbf{w})$ при заданных порогах $X^{\ast}(s)$ и $Y^{\ast}(s)$:
 
-\mathcal{L}_s(\mathbf{w}) = \bigl\{ u \in U_s \mid X_u(\mathbf{w}) \ge X^*(s) \wedge Y_u(\mathbf{w}) \ge Y^*(s) \bigr\}
+```math
+\mathcal{L}_s(\mathbf{w}) = \bigl\{ u \in U_s \mid X_u(\mathbf{w}) \ge X^{(s)} \wedge Y_u(\mathbf{w}) \ge Y^{(s)} \bigr\}
+```
 

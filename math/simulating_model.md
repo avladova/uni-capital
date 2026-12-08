@@ -194,7 +194,7 @@ A_{\mathrm{RF}}(r)=
 \max_{j=1,\ldots,J}
 \operatorname{cos}
 \left(
-\mathbf{V}(r),\mathbf{V}(f_j)
+\mathbf{V}(r),\mathbf{f}_j
 \right).
 $$
 

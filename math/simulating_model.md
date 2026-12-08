@@ -84,14 +84,14 @@ $$
 
 Результат представляется тремя согласованными компонентами:
 
-$
+$$
 \mathbf{V}(r)=
 \left(
 \mathbf{V}_{\mathrm{text}}(r),
 \mathbf{V}_{\mathrm{ont}}(r),
 \mathbf{V}_{\mathrm{num}}(r)
 \right).
-$
+$$
 
 где:
 
